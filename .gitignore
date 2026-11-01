@@ -1,0 +1,14 @@
+target/
+*.class
+*.iml
+.idea/
+.vscode/
+data/
+segments/
+*.bz2
+*.xml
+!pom.xml
+!**/src/**/*.xml
+*.hgrm
+bench-results/*.log
+.DS_Store
