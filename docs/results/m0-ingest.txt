@@ -1,0 +1,11 @@
+M0 ingest: single streaming pass over simplewiki-latest-pages-articles.xml.bz2 (dump of 2026-12-02, 362 MB compressed)
+JVM: Temurin 21.0.13, -Xmx256m, laptop (16 threads, 15 GB RAM)
+
+pages seen:            565,399
+articles:              286,846
+redirects skipped:     116,297
+other namespaces:      162,157
+clean text chars:      312,076,611 (avg 1,087, max 233,053)
+elapsed:               85.3 s (3,362 articles/s)  -- dominated by single-threaded bzip2 decompression
+heap used at end:      113 MB (max 256 MB)
+max RSS:               272 MB

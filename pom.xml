@@ -13,6 +13,7 @@
 
     <modules>
         <module>analysis</module>
+        <module>ingest</module>
     </modules>
 
     <properties>

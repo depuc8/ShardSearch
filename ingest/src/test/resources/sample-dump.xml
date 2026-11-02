@@ -1,0 +1,44 @@
+<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11" xml:lang="en">
+  <siteinfo>
+    <sitename>Wikipedia</sitename>
+    <namespaces><namespace key="0" case="first-letter" /></namespaces>
+  </siteinfo>
+  <page>
+    <title>April</title>
+    <ns>0</ns>
+    <id>1</id>
+    <revision>
+      <id>9001</id>
+      <contributor><username>Someone</username><id>42</id></contributor>
+      <text bytes="10" xml:space="preserve">{{monththisyear|4}}
+'''April''' is the fourth [[month]] of the year in the [[Julian calendar|Julian]] and [[Gregorian calendar]]s.&lt;ref&gt;Some source&lt;/ref&gt;
+== The Month ==
+[[File:Colorful spring garden.jpg|thumb|Spring flowers in [[April]]]]
+* It has 30 days.
+{| class="wikitable"
+| cell || cell
+|}
+[[Category:Months]]
+[[de:April]]</text>
+    </revision>
+  </page>
+  <page>
+    <title>Talk:April</title>
+    <ns>1</ns>
+    <id>2</id>
+    <revision><id>9002</id><text>talk page</text></revision>
+  </page>
+  <page>
+    <title>Apr</title>
+    <ns>0</ns>
+    <id>3</id>
+    <redirect title="April" />
+    <revision><id>9003</id><text>#REDIRECT [[April]]</text></revision>
+  </page>
+  <page>
+    <title>Paris</title>
+    <ns>0</ns>
+    <id>4</id>
+    <revision><id>9004</id><text>'''Paris''' is the capital of [[France]]. See [https://paris.fr the website] &amp;nbsp; and more.</text></revision>
+  </page>
+</mediawiki>
