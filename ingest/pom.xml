@@ -10,9 +10,13 @@
     </parent>
     <artifactId>ingest</artifactId>
     <name>ShardSearch :: ingest</name>
-    <description>Streaming Wikipedia XML dump parser and wikitext cleaner.</description>
+    <description>Streaming Wikipedia XML dump parser, wikitext cleaner and the offline indexer.</description>
 
     <dependencies>
+        <dependency>
+            <groupId>io.shardsearch</groupId>
+            <artifactId>index</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>

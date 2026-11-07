@@ -43,6 +43,7 @@ public final class WikiDumpReader implements Iterator<WikiDocument>, Closeable {
     private final InputStream in;
     private final XMLStreamReader xml;
     private final boolean extractLinks;
+    private boolean cleanText = true;
     private WikiDocument next;
     private long pagesSeen;
     private long redirectsSkipped;
@@ -60,6 +61,15 @@ public final class WikiDumpReader implements Iterator<WikiDocument>, Closeable {
         } catch (XMLStreamException e) {
             throw new IOException("cannot open XML stream", e);
         }
+    }
+
+    /**
+     * When false, {@link WikiDocument#text()} is the raw wikitext and the caller is expected to run
+     * {@link WikiTextCleaner} itself (lets the indexer clean on many threads while one thread parses).
+     */
+    public WikiDumpReader rawText() {
+        this.cleanText = false;
+        return this;
     }
 
     /** Opens a dump file, transparently decompressing {@code .bz2} (multi-stream) and {@code .gz}. */
@@ -192,6 +202,9 @@ public final class WikiDumpReader implements Iterator<WikiDocument>, Closeable {
         if (redirect || (text != null && text.regionMatches(true, 0, "#REDIRECT", 0, 9))) {
             redirectsSkipped++;
             return null;
+        }
+        if (!cleanText) {
+            return text == null || text.isEmpty() ? null : new WikiDocument(id, title, text);
         }
         List<String> links = extractLinks ? new ArrayList<>() : null;
         String clean = WikiTextCleaner.clean(text, links);

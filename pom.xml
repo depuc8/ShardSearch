@@ -13,8 +13,8 @@
 
     <modules>
         <module>analysis</module>
-        <module>ingest</module>
         <module>index</module>
+        <module>ingest</module>
         <module>search</module>
     </modules>
 
