@@ -16,6 +16,9 @@
         <module>index</module>
         <module>ingest</module>
         <module>search</module>
+        <module>proto</module>
+        <module>shard</module>
+        <module>broker</module>
     </modules>
 
     <properties>

@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package shardsearch.v1;
+
+option java_package = "io.shardsearch.proto";
+option java_multiple_files = true;
+option java_outer_classname = "ShardSearchProto";
+
+// One shard server: a complete index over the documents with pageId mod S == shard_id.
+service ShardService {
+  // Top k of this shard's documents for an already-analysed query.
+  rpc Search(ShardSearchRequest) returns (ShardSearchResponse);
+  // Document frequencies and collection sizes, summed by the broker into global IDF statistics.
+  rpc TermStats(TermStatsRequest) returns (TermStatsResponse);
+  // Liveness and identity, polled by the broker's health checker.
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+enum Operator {
+  OR = 0;
+  AND = 1;
+}
+
+message Phrase {
+  repeated string terms = 1;
+  repeated int32 offsets = 2;  // position of each term relative to the first
+}
+
+// The broker parses and analyses once; shards receive normalised terms.
+message AnalyzedQuery {
+  repeated string terms = 1;
+  repeated Phrase phrases = 2;
+  Operator op = 3;
+}
+
+message GlobalStats {
+  int64 doc_count = 1;
+  int64 total_tokens = 2;
+  map<string, int64> doc_freqs = 3;
+}
+
+message ShardSearchRequest {
+  AnalyzedQuery query = 1;
+  int32 k = 2;
+  // When set, score with these corpus-wide statistics (global IDF); otherwise use local ones.
+  GlobalStats stats = 3;
+  bool exhaustive = 4;     // disable WAND (for benchmarks)
+  bool with_snippets = 5;
+  string request_id = 6;
+}
+
+message Hit {
+  int64 global_id = 1;
+  double score = 2;
+  string title = 3;
+  string snippet = 4;
+}
+
+message ShardSearchResponse {
+  int32 shard_id = 1;
+  string replica_id = 2;
+  repeated Hit hits = 3;
+  int64 matched = 4;
+  int64 took_micros = 5;
+}
+
+message TermStatsRequest {
+  repeated string terms = 1;
+}
+
+message TermStatsResponse {
+  int32 shard_id = 1;
+  int64 doc_count = 2;
+  int64 total_tokens = 3;
+  map<string, int64> doc_freqs = 4;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  int32 shard_id = 1;
+  int32 num_shards = 2;
+  string replica_id = 3;
+  int64 doc_count = 4;
+  int32 segments = 5;
+  bool serving = 6;
+}
