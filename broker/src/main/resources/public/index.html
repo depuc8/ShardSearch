@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShardSearch</title>
+<style>
+  :root {
+    --bg: #fbfbf9; --fg: #1d1d1b; --muted: #6b6b66; --line: #e4e3de; --accent: #2457c5;
+    --warn-bg: #fff4d6; --warn-fg: #7a5200; --ok: #2e8540; --bad: #c0392b; --chip: #f0efea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17171a; --fg: #e8e8e3; --muted: #9a9a94; --line: #2c2c30; --accent: #7ea6ff;
+            --warn-bg: #3a2f12; --warn-fg: #f4d58d; --chip: #232327; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .tag { color: var(--muted); font-size: 14px; }
+  form { display: flex; gap: 8px; }
+  input[type=search] { flex: 1; font: inherit; padding: 10px 14px; border: 1px solid var(--line);
+                       border-radius: 10px; background: transparent; color: inherit; }
+  input[type=search]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { font: inherit; padding: 10px 18px; border: 0; border-radius: 10px; background: var(--accent);
+           color: white; cursor: pointer; }
+  .opts { display: flex; gap: 16px; align-items: center; margin: 10px 2px 0; color: var(--muted); font-size: 14px; }
+  .opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .meta { color: var(--muted); font-size: 14px; margin: 24px 2px 8px; min-height: 21px; }
+  .banner { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 14px;
+            font-size: 14px; margin: 12px 0; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li { padding: 14px 2px; border-bottom: 1px solid var(--line); }
+  li a { color: var(--accent); font-size: 18px; text-decoration: none; }
+  li a:hover { text-decoration: underline; }
+  .snip { margin: 4px 0 6px; font-size: 15px; }
+  .snip b { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; border-radius: 3px; padding: 0 1px; }
+  .facts { font-size: 12.5px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { background: var(--chip); border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+  .cluster { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  .cluster .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .cluster .shard { display: inline-block; margin: 4px 14px 4px 0; }
+  .empty { color: var(--muted); padding: 24px 2px; }
+  kbd { font: 12px ui-monospace, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Shard<span>Search</span></h1>
+    <div class="tag">BM25 over Wikipedia, sharded, from scratch</div>
+  </header>
+  <form id="f" autocomplete="off">
+    <input id="q" type="search" placeholder="Search Wikipedia… try &quot;solar system&quot; or cats AND dogs" autofocus>
+    <button>Search</button>
+  </form>
+  <div class="opts">
+    <label><input type="radio" name="op" value="or" checked> any word (OR)</label>
+    <label><input type="radio" name="op" value="and"> all words (AND)</label>
+    <label><input type="checkbox" id="nocache"> bypass cache</label>
+    <span>phrases: <kbd>"…"</kbd></span>
+  </div>
+  <div id="meta" class="meta"></div>
+  <div id="banner"></div>
+  <ol id="results"></ol>
+  <div id="cluster" class="cluster"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function search(q, push = true) {
+  const op = document.querySelector('input[name=op]:checked').value;
+  const params = new URLSearchParams({ q, op, k: 10, cache: !$('nocache').checked });
+  if (push) history.replaceState(null, '', '?' + new URLSearchParams({ q, op }));
+  $('meta').textContent = 'Searching…';
+  const t0 = performance.now();
+  let r;
+  try {
+    const res = await fetch('/api/search?' + params);
+    r = await res.json();
+    if (!res.ok) throw new Error(r.error || res.statusText);
+  } catch (e) {
+    $('meta').textContent = 'Error: ' + e.message;
+    return;
+  }
+  const rtt = performance.now() - t0;
+  $('meta').innerHTML = `${r.matched.toLocaleString()} matching documents scored · `
+    + `${r.tookMillis.toFixed(1)} ms in broker · ${rtt.toFixed(0)} ms round trip`
+    + (r.cached ? ' · <span class="chip">cached</span>' : '')
+    + (r.terms.length ? ` · terms: ${r.terms.map(esc).join(', ')}` : '');
+  $('banner').innerHTML = r.partial
+    ? `<div class="banner">Partial results: shard${r.failedShards.length > 1 ? 's' : ''} `
+      + `${r.failedShards.join(', ')} did not answer in time, so these are the best results from the other shards.</div>`
+    : '';
+  $('results').innerHTML = r.results.length ? r.results.map((h) => `
+    <li>
+      <a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.title)}</a>
+      <div class="snip">${h.snippet || ''}</div>
+      <div class="facts"><span class="chip">score ${h.score.toFixed(3)}</span>
+        <span class="chip">shard ${h.shard}</span><span class="chip">id ${h.id}</span></div>
+    </li>`).join('') : '<div class="empty">No results.</div>';
+  loadHealth();
+}
+
+async function loadHealth() {
+  try {
+    const h = await (await fetch('/api/health')).json();
+    $('cluster').innerHTML = `Cluster: <b>${h.status}</b><br>` + h.shards.map((s) =>
+      `<span class="shard">shard ${s.shard}: ` + s.replicas.map((r) =>
+        `<span title="${esc(r.replica)}"><span class="dot" style="background:${r.healthy ? 'var(--ok)' : 'var(--bad)'}"></span></span>`
+      ).join('') + '</span>').join('');
+  } catch (e) { /* broker unreachable: the search call reports it */ }
+}
+
+$('f').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
+const init = new URLSearchParams(location.search);
+if (init.get('op') === 'and') document.querySelector('input[value=and]').checked = true;
+if (init.get('q')) { $('q').value = init.get('q'); search(init.get('q'), false); } else loadHealth();
+</script>
+</body>
+</html>
