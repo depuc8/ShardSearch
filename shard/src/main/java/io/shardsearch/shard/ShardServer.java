@@ -65,7 +65,6 @@ public final class ShardServer implements AutoCloseable {
     /** Abrupt stop, like a crashed process: in-flight calls fail. */
     public void kill() {
         server.shutdownNow();
-        executor.shutdownNow();
     }
 
     @Override

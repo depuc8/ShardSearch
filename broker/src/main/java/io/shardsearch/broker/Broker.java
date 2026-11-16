@@ -60,6 +60,7 @@ public final class Broker implements AutoCloseable {
     private final ResultCache cache;
     private final BrokerMetrics metrics = new BrokerMetrics();
     private final AtomicLong requestIds = new AtomicLong();
+    private HealthChecker healthChecker;
 
     public Broker(List<ReplicaSet> shards, Config config) {
         this(shards, config, new EnglishAnalyzer());
@@ -73,6 +74,14 @@ public final class Broker implements AutoCloseable {
         this.parser = new QueryParser(analyzer);
         this.stats = new GlobalStatsCache(this.shards, config.queryTimeoutMillis());
         this.cache = new ResultCache(config.cacheEntries());
+    }
+
+    /** Starts background health checks of every replica. */
+    public Broker startHealthChecks(long intervalMillis) {
+        if (healthChecker == null) {
+            healthChecker = new HealthChecker(shards, intervalMillis, Math.max(50, intervalMillis / 2));
+        }
+        return this;
     }
 
     public List<ReplicaSet> shards() {
@@ -216,6 +225,9 @@ public final class Broker implements AutoCloseable {
 
     @Override
     public void close() {
+        if (healthChecker != null) {
+            healthChecker.close();
+        }
         shards.forEach(ReplicaSet::close);
     }
 }
