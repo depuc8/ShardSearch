@@ -12,3 +12,4 @@ segments/
 *.hgrm
 bench-results/*.log
 .DS_Store
+.cluster/
