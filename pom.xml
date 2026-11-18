@@ -19,6 +19,7 @@
         <module>proto</module>
         <module>shard</module>
         <module>broker</module>
+        <module>bench</module>
     </modules>
 
     <properties>
