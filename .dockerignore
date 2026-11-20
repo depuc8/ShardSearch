@@ -1,0 +1,6 @@
+**/target/
+data/
+.cluster/
+.git/
+*.bz2
+*.xml.bz2

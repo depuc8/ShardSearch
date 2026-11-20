@@ -1,0 +1,42 @@
+# Local cluster in one command:  docker compose up --build
+# 1. "indexer" downloads Simple English Wikipedia (~360 MB) into ./data and builds 2 shards (once).
+# 2. Four shard replicas (2 shards x 2 replicas) load the same immutable segments.
+# 3. The broker scatters every query to one replica per shard: http://localhost:8080/
+# Failure drills:  docker compose kill shard1a   (no failed queries)
+#                  docker compose kill shard1b   (now partial: true)
+x-shard: &shard
+  build: .
+  image: shardsearch:latest
+  volumes: ["./data:/data:ro"]
+  depends_on:
+    indexer: { condition: service_completed_successfully }
+  restart: unless-stopped
+
+services:
+  indexer:
+    build: .
+    image: shardsearch:latest
+    command: ["/app/docker-index.sh"]
+    environment: { SHARDS: "2" }
+    volumes: ["./data:/data"]
+
+  shard0a:
+    <<: *shard
+    command: ["java", "-jar", "/app/shardsearch-shard.jar", "--index", "/data/index/shard-0", "--port", "7000", "--replica-id", "shard0a"]
+  shard0b:
+    <<: *shard
+    command: ["java", "-jar", "/app/shardsearch-shard.jar", "--index", "/data/index/shard-0", "--port", "7000", "--replica-id", "shard0b"]
+  shard1a:
+    <<: *shard
+    command: ["java", "-jar", "/app/shardsearch-shard.jar", "--index", "/data/index/shard-1", "--port", "7000", "--replica-id", "shard1a"]
+  shard1b:
+    <<: *shard
+    command: ["java", "-jar", "/app/shardsearch-shard.jar", "--index", "/data/index/shard-1", "--port", "7000", "--replica-id", "shard1b"]
+
+  broker:
+    image: shardsearch:latest
+    depends_on: [shard0a, shard0b, shard1a, shard1b]
+    command: ["java", "-jar", "/app/shardsearch-broker.jar", "--port", "8080",
+              "--shards", "shard0a:7000,shard0b:7000;shard1a:7000,shard1b:7000"]
+    ports: ["8080:8080"]
+    restart: unless-stopped
