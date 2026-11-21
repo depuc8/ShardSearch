@@ -37,4 +37,19 @@ public final class EmptyPostings implements PostingsEnum {
     public int cost() {
         return 0;
     }
+
+    @Override
+    public int advanceShallow(int target) {
+        return NO_MORE_DOCS;
+    }
+
+    @Override
+    public double blockMaxScore(ImpactScorer scorer) {
+        return 0;
+    }
+
+    @Override
+    public double maxScore(ImpactScorer scorer) {
+        return 0;
+    }
 }

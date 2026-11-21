@@ -111,6 +111,56 @@ class DiskSegmentTest {
     }
 
     @Test
+    void blockBoundsCoverEveryPostingInTheirBlock() throws IOException {
+        MemoryIndex m = mem(TestDocs.random(9, 4000, 150, 80));
+        SegmentWriter.write(m, tmp, "_0");
+        DiskSegment d = DiskSegment.open(tmp.resolve("_0"));
+        Random rnd = new Random(10);
+        int blocksChecked = 0;
+        for (Iterator<String> it = d.terms(); it.hasNext(); ) {
+            String t = it.next();
+            TermInfo ti = d.termInfo(t);
+            if (ti.docFreq() <= SegmentFormat.SKIP_INTERVAL) {
+                continue;
+            }
+            // collect all postings once
+            List<int[]> all = new ArrayList<>();
+            PostingsEnum pe = d.postings(t, ti, false);
+            for (int doc = pe.nextDoc(); doc != PostingsEnum.NO_MORE_DOCS; doc = pe.nextDoc()) {
+                all.add(new int[]{doc, pe.freq(), d.docLength(doc)});
+            }
+            PostingsEnum shallow = d.postings(t, ti, false);
+            ImpactScorer bm25ish = (tf, dl) -> tf / (tf + 0.3 + 0.9 * dl / 50.0);
+            double listMax = shallow.maxScore(bm25ish);
+            for (int[] p : all) {
+                assertTrue(bm25ish.score(p[1], p[2]) <= listMax + 1e-12, t);
+            }
+            for (int trial = 0; trial < 20; trial++) {
+                int target = rnd.nextInt(all.get(all.size() - 1)[0] + 2);
+                int last = shallow.advanceShallow(target);
+                double blockMax = shallow.blockMaxScore(bm25ish);
+                double seen = 0;
+                for (int[] p : all) {
+                    if (p[0] >= target && p[0] <= last) {
+                        double sc = bm25ish.score(p[1], p[2]);
+                        assertTrue(sc <= blockMax + 1e-12, t);
+                        seen = Math.max(seen, sc);
+                    }
+                }
+                assertTrue(blockMax <= listMax + 1e-12);
+                boolean exists = all.stream().anyMatch(p -> p[0] >= target);
+                assertEquals(!exists, last == PostingsEnum.NO_MORE_DOCS, t + " target " + target);
+                if (exists) {
+                    int first = all.stream().filter(p -> p[0] >= target).findFirst().get()[0];
+                    assertTrue(last >= first, "block must contain the first doc >= target");
+                }
+                blocksChecked++;
+            }
+        }
+        assertTrue(blocksChecked > 50);
+    }
+
+    @Test
     void detectsCorruption() throws IOException {
         SegmentWriter.write(mem(TestDocs.random(4, 300, 500, 50)), tmp, "_0");
         Path f = tmp.resolve("_0").resolve(SegmentFormat.DOCS);

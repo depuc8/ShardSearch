@@ -145,7 +145,7 @@ public final class MemoryIndex implements SegmentReader {
     }
 
     /** Iterates a {@link TermBuffer}. */
-    private static final class BufferPostings implements PostingsEnum {
+    private final class BufferPostings implements PostingsEnum {
         private final int[] docs;
         private final int[] freqs;
         private final int[] positions;
@@ -154,7 +154,6 @@ public final class MemoryIndex implements SegmentReader {
         private int posBase;   // index into positions of the current doc's first position
         private int posRead;
         private int doc = -1;
-
         BufferPostings(TermBuffer tb) {
             this.docs = tb.docs.a;
             this.freqs = tb.freqs.a;
@@ -199,6 +198,27 @@ public final class MemoryIndex implements SegmentReader {
         @Override
         public int cost() {
             return n;
+        }
+
+        // one block covering the whole list
+        @Override
+        public int advanceShallow(int target) {
+            return n == 0 || target > docs[n - 1] ? NO_MORE_DOCS : docs[n - 1];
+        }
+
+        @Override
+        public double blockMaxScore(ImpactScorer scorer) {
+            return maxScore(scorer);
+        }
+
+        /** Exact: a scan of the whole list (the in-memory index is small). */
+        @Override
+        public double maxScore(ImpactScorer scorer) {
+            double max = 0;
+            for (int j = 0; j < n; j++) {
+                max = Math.max(max, scorer.score(freqs[j], docLengths.get(docs[j])));
+            }
+            return max;
         }
     }
 

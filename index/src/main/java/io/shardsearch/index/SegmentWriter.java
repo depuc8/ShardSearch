@@ -1,6 +1,7 @@
 package io.shardsearch.index;
 
 import io.shardsearch.index.store.IndexOutput;
+import io.shardsearch.index.store.VByte;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
@@ -45,7 +46,11 @@ public final class SegmentWriter implements Closeable {
     private int maxTf;
     private int minDocLen;
     private int prevDoc;
+    private final int[] blockTf = new int[SegmentFormat.SKIP_INTERVAL];
+    private final int[] blockDl = new int[SegmentFormat.SKIP_INTERVAL];
+    private int blockSize;
     private final ByteArrayOutputStream skipBuf = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream impactBuf = new ByteArrayOutputStream();
 
     public SegmentWriter(Path parent, String name, String analyzerId) throws IOException {
         this.dir = parent.resolve(name);
@@ -107,7 +112,9 @@ public final class SegmentWriter implements Closeable {
         maxTf = 0;
         minDocLen = Integer.MAX_VALUE;
         prevDoc = 0;
+        blockSize = 0;
         skipBuf.reset();
+        impactBuf.reset();
     }
 
     /** Adds one posting of the current term. */
@@ -133,20 +140,60 @@ public final class SegmentWriter implements Closeable {
         ttf += freq;
         maxTf = Math.max(maxTf, freq);
         minDocLen = Math.min(minDocLen, docLength);
+        blockTf[blockSize] = freq;
+        blockDl[blockSize] = docLength;
+        blockSize++;
         if (df % SegmentFormat.SKIP_INTERVAL == 0) {
             writeSkipEntry(doc, docOut.length() - termDocStart, posOut.length() - termPosStart);
         }
     }
 
     private void writeSkipEntry(int lastDoc, long docOff, long posOff) {
+        int impactOff = impactBuf.size();
+        int count = writeImpacts();
+        writeInt(skipBuf, lastDoc);
+        writeLong(skipBuf, docOff);
+        writeLong(skipBuf, posOff);
+        writeInt(skipBuf, impactOff);
+        writeInt(skipBuf, count);
+        blockSize = 0;
+    }
+
+    /**
+     * Writes the block's impacts: the Pareto frontier of (tf, docLen) pairs, i.e. every pair not
+     * dominated by another with higher-or-equal tf and lower-or-equal length. Any scorer that
+     * grows with tf and shrinks with length peaks on one of them, so the maximum over this short
+     * list is the block's exact max score. Returns the number of pairs.
+     */
+    private int writeImpacts() {
+        Integer[] idx = new Integer[blockSize];
+        for (int i = 0; i < blockSize; i++) {
+            idx[i] = i;
+        }
+        java.util.Arrays.sort(idx, (a, b) -> blockTf[a] != blockTf[b] ? Integer.compare(blockTf[b], blockTf[a])
+                : Integer.compare(blockDl[a], blockDl[b]));
+        int minDl = Integer.MAX_VALUE;
+        int count = 0;
+        for (int i : idx) {
+            if (blockDl[i] < minDl) {
+                minDl = blockDl[i];
+                VByte.write(impactBuf, blockTf[i]);
+                VByte.write(impactBuf, blockDl[i]);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void writeInt(ByteArrayOutputStream o, int v) {
         for (int s = 24; s >= 0; s -= 8) {
-            skipBuf.write(lastDoc >>> s);
+            o.write(v >>> s);
         }
+    }
+
+    private static void writeLong(ByteArrayOutputStream o, long v) {
         for (int s = 56; s >= 0; s -= 8) {
-            skipBuf.write((int) (docOff >>> s));
-        }
-        for (int s = 56; s >= 0; s -= 8) {
-            skipBuf.write((int) (posOff >>> s));
+            o.write((int) (v >>> s));
         }
     }
 
@@ -155,11 +202,16 @@ public final class SegmentWriter implements Closeable {
             throw new IllegalStateException("term without postings: " + term);
         }
         long skipOffset = -1;
-        // a skip entry pointing at the very end of the list is useless; only write lists with a block after it
+        // lists that fit in one block need no skip data: the term-level maxTf/minDocLen bound it
         if (df > SegmentFormat.SKIP_INTERVAL) {
+            if (df % SegmentFormat.SKIP_INTERVAL != 0) {
+                writeSkipEntry(prevDoc, docOut.length() - termDocStart, posOut.length() - termPosStart);
+            }
             skipOffset = skipOut.length();
             byte[] s = skipBuf.toByteArray();
             skipOut.writeBytes(s, 0, s.length);
+            byte[] im = impactBuf.toByteArray();
+            skipOut.writeBytes(im, 0, im.length);
         }
         dictOut.writeString(term);
         dictOut.writeVInt(df);

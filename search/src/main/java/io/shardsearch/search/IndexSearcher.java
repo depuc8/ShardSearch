@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class IndexSearcher {
 
-    /** WAND evaluation mode for pure-OR queries. */
+    /** Evaluation mode for pure-OR queries: score every match, or Block-Max WAND. */
     public enum Mode { EXHAUSTIVE, WAND }
 
     /** Upper bounds are inflated by this factor so floating-point rounding can never prune a winner. */
@@ -210,24 +210,33 @@ public final class IndexSearcher {
         }
     }
 
-    // ---------------------------------------------------------------- WAND
+    // ---------------------------------------------------------------- Block-Max WAND
 
     /**
-     * Weak-AND (Broder et al., 2003). Keep the term cursors sorted by current docID; walk them,
-     * summing score upper bounds, until the sum could beat the heap threshold. That cursor's
-     * document is the pivot: no document before it can make the top k, so every cursor behind it
-     * jumps straight to the pivot. Only documents that reach the pivot are fully scored.
+     * Block-Max WAND (Broder et al. 2003; Ding and Suel 2011). Keep the term cursors sorted by
+     * current docID and walk them, summing each term's global score upper bound, until the sum
+     * could beat the heap threshold: that cursor's document is the pivot, and no document before
+     * it can make the top k. Then a second, tighter check uses the per-block impacts stored in the
+     * skip data (the exact max score of the 128-doc block holding the pivot): if even those
+     * cannot reach the threshold, every cursor jumps past the end of the shortest such block
+     * without decoding anything in between. Only documents that pass both checks are scored.
      */
     private static void wand(SegmentReader seg, int segOrd, Scorer.TermWeight[] w, TermInfo[] infos,
                              PostingsEnum[] enums, TopKCollector collector, long[] counters) {
+        final int none = PostingsEnum.NO_MORE_DOCS;
         int m = enums.length;
         int[] live = new int[m];
         double[] ub = new double[m];
+        io.shardsearch.index.ImpactScorer[] impact = new io.shardsearch.index.ImpactScorer[m];
         int n = 0;
         for (int i = 0; i < m; i++) {
             if (enums[i] != null) {
+                Scorer.TermWeight wi = w[i];
+                impact[i] = wi::score;
                 enums[i].nextDoc();
-                ub[i] = w[i].upperBound(infos[i].maxTf(), infos[i].minDocLen()) * UB_SLACK;
+                // tight list-wide bound from stored impacts (falls back to maxTf/minDocLen)
+                ub[i] = Math.min(enums[i].maxScore(impact[i]), wi.upperBound(infos[i].maxTf(), infos[i].minDocLen()))
+                        * UB_SLACK;
                 live[n++] = i;
             }
         }
@@ -242,8 +251,7 @@ public final class IndexSearcher {
                 }
                 live[b + 1] = x;
             }
-            // drop exhausted cursors from the tail
-            while (n > 0 && enums[live[n - 1]].docID() == PostingsEnum.NO_MORE_DOCS) {
+            while (n > 0 && enums[live[n - 1]].docID() == none) {
                 n--;
             }
             if (n == 0) {
@@ -263,29 +271,58 @@ public final class IndexSearcher {
                 return; // even all terms together cannot reach the top k
             }
             int pivotDoc = enums[live[pivot]].docID();
-            if (enums[live[0]].docID() == pivotDoc) {
-                int dl = seg.docLength(pivotDoc);
-                double score = 0;
-                for (int i = 0; i < m; i++) { // query-term order for deterministic sums
-                    PostingsEnum e = enums[i];
-                    if (e != null && e.docID() == pivotDoc) {
-                        score += w[i].score(e.freq(), dl);
-                        counters[1]++;
+            while (pivot + 1 < n && enums[live[pivot + 1]].docID() == pivotDoc) {
+                pivot++; // cursors already on the pivot belong to the candidate set too
+            }
+            // block-max check over the candidate cursors
+            double blockSum = 0;
+            int blockEnd = none;
+            for (int p = 0; p <= pivot; p++) {
+                int i = live[p];
+                int last = enums[i].advanceShallow(pivotDoc);
+                blockSum += enums[i].blockMaxScore(impact[i]) * UB_SLACK;
+                blockEnd = Math.min(blockEnd, last);
+            }
+            if (blockSum >= threshold) {
+                if (enums[live[0]].docID() == pivotDoc) {
+                    int dl = seg.docLength(pivotDoc);
+                    double score = 0;
+                    for (int i = 0; i < m; i++) { // query-term order for deterministic sums
+                        PostingsEnum e = enums[i];
+                        if (e != null && e.docID() == pivotDoc) {
+                            score += w[i].score(e.freq(), dl);
+                            counters[1]++;
+                        }
                     }
-                }
-                counters[0]++;
-                collector.offer(score, seg.globalId(pivotDoc), segOrd, pivotDoc);
-                for (int p = 0; p < n; p++) {
-                    PostingsEnum e = enums[live[p]];
-                    if (e.docID() == pivotDoc) {
-                        e.nextDoc();
+                    counters[0]++;
+                    collector.offer(score, seg.globalId(pivotDoc), segOrd, pivotDoc);
+                    for (int p = 0; p <= pivot; p++) {
+                        PostingsEnum e = enums[live[p]];
+                        if (e.docID() == pivotDoc) {
+                            e.nextDoc();
+                        }
+                    }
+                } else {
+                    for (int p = 0; p < pivot; p++) {
+                        PostingsEnum e = enums[live[p]];
+                        if (e.docID() < pivotDoc) {
+                            e.advance(pivotDoc);
+                        }
                     }
                 }
             } else {
-                for (int p = 0; p < pivot; p++) {
+                // nothing in [pivotDoc, target) can reach the threshold: skip it wholesale
+                int target = blockEnd == none ? none : blockEnd + 1;
+                if (pivot + 1 < n) {
+                    target = Math.min(target, enums[live[pivot + 1]].docID());
+                }
+                if (target <= pivotDoc) {
+                    target = pivotDoc + 1;
+                }
+                for (int p = 0; p <= pivot; p++) {
                     PostingsEnum e = enums[live[p]];
-                    if (e.docID() < pivotDoc) {
-                        e.advance(pivotDoc);
+                    if (e.docID() < target) {
+                        e.advance(target);
                     }
                 }
             }

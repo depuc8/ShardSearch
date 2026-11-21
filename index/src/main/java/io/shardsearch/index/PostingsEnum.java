@@ -34,4 +34,22 @@ public interface PostingsEnum {
 
     /** Number of documents in this postings list (its document frequency). */
     int cost();
+
+    /**
+     * Block-max support: moves the block pointer (not the doc cursor) to the block containing the
+     * first docID {@code >= target} and returns that block's last docID, or {@link #NO_MORE_DOCS}
+     * if no document {@code >= target} exists. Implementations without block data treat the
+     * whole list as one block.
+     */
+    int advanceShallow(int target);
+
+    /**
+     * Upper bound on {@code scorer} over every posting in the block found by the last
+     * {@link #advanceShallow(int)}: exact when the block's impacts (the Pareto frontier of
+     * (tf, docLen) pairs) are stored.
+     */
+    double blockMaxScore(ImpactScorer scorer);
+
+    /** Upper bound on {@code scorer} over the whole postings list. */
+    double maxScore(ImpactScorer scorer);
 }
