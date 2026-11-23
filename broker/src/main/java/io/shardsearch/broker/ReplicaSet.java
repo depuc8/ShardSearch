@@ -1,5 +1,7 @@
 package io.shardsearch.broker;
 
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
 import io.shardsearch.proto.HealthResponse;
 import io.shardsearch.proto.ShardSearchRequest;
 import io.shardsearch.proto.ShardSearchResponse;
@@ -131,6 +133,10 @@ public final class ReplicaSet implements AutoCloseable {
 
     public CompletableFuture<TermStatsResponse> termStats(TermStatsRequest req, long timeoutMillis) {
         return call(c -> t -> c.termStats(req, t), timeoutMillis, 0);
+    }
+
+    public CompletableFuture<FetchResponse> fetch(FetchRequest req, long timeoutMillis) {
+        return call(c -> t -> c.fetch(req, t), timeoutMillis, config.hedgeAfterMillis());
     }
 
     /** Pings every replica once; used by {@link HealthChecker}. */

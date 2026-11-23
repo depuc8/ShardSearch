@@ -1,5 +1,7 @@
 package io.shardsearch.broker;
 
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
 import io.shardsearch.proto.HealthResponse;
 import io.shardsearch.proto.ShardSearchRequest;
 import io.shardsearch.proto.ShardSearchResponse;
@@ -41,6 +43,12 @@ public final class LocalShardClient implements ShardClient {
     @Override
     public CompletableFuture<HealthResponse> health(long timeoutMillis) {
         return CompletableFuture.completedFuture(service.health());
+    }
+
+    @Override
+    public CompletableFuture<FetchResponse> fetch(FetchRequest request, long timeoutMillis) {
+        return CompletableFuture.supplyAsync(() -> service.fetch(request), executor)
+                .orTimeout(timeoutMillis, TimeUnit.MILLISECONDS);
     }
 
     @Override

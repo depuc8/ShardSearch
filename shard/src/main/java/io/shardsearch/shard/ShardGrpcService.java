@@ -2,6 +2,8 @@ package io.shardsearch.shard;
 
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
 import io.shardsearch.proto.HealthRequest;
 import io.shardsearch.proto.HealthResponse;
 import io.shardsearch.proto.ShardSearchRequest;
@@ -43,6 +45,16 @@ public final class ShardGrpcService extends ShardServiceGrpc.ShardServiceImplBas
     public void termStats(TermStatsRequest request, StreamObserver<TermStatsResponse> obs) {
         try {
             obs.onNext(service.termStats(request));
+            obs.onCompleted();
+        } catch (RuntimeException e) {
+            obs.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void fetch(FetchRequest request, StreamObserver<FetchResponse> obs) {
+        try {
+            obs.onNext(service.fetch(request));
             obs.onCompleted();
         } catch (RuntimeException e) {
             obs.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());

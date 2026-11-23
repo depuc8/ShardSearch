@@ -6,6 +6,8 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import io.grpc.ManagedChannel;
 import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
 import io.shardsearch.proto.HealthRequest;
 import io.shardsearch.proto.HealthResponse;
 import io.shardsearch.proto.ShardSearchRequest;
@@ -51,6 +53,11 @@ public final class GrpcShardClient implements ShardClient {
     public CompletableFuture<HealthResponse> health(long timeoutMillis) {
         return toCompletable(stub.withDeadlineAfter(timeoutMillis, TimeUnit.MILLISECONDS)
                 .health(HealthRequest.getDefaultInstance()));
+    }
+
+    @Override
+    public CompletableFuture<FetchResponse> fetch(FetchRequest request, long timeoutMillis) {
+        return toCompletable(stub.withDeadlineAfter(timeoutMillis, TimeUnit.MILLISECONDS).fetch(request));
     }
 
     private static <T> CompletableFuture<T> toCompletable(ListenableFuture<T> lf) {

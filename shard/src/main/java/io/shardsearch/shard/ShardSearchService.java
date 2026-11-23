@@ -4,6 +4,10 @@ import io.shardsearch.analysis.Analyzer;
 import io.shardsearch.analysis.EnglishAnalyzer;
 import io.shardsearch.index.Index;
 import io.shardsearch.index.IndexDocument;
+import io.shardsearch.proto.DocRef;
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
+import io.shardsearch.proto.FetchedDoc;
 import io.shardsearch.proto.HealthResponse;
 import io.shardsearch.proto.Hit;
 import io.shardsearch.proto.ShardSearchRequest;
@@ -73,7 +77,12 @@ public final class ShardSearchService implements Closeable {
                 .setReplicaId(replicaId)
                 .setMatched(td.matched());
         for (ScoredDoc h : td.hits()) {
-            Hit.Builder hb = Hit.newBuilder().setGlobalId(h.globalId()).setScore(h.score());
+            Hit.Builder hb = Hit.newBuilder().setGlobalId(h.globalId()).setScore(h.score())
+                    .setSegment(h.segment()).setDoc(h.doc());
+            if (req.getIdsOnly()) {
+                out.addHits(hb);
+                continue;
+            }
             IndexDocument d = searcher.document(h);
             hb.setTitle(d.title());
             if (req.getWithSnippets()) {
@@ -82,6 +91,29 @@ public final class ShardSearchService implements Closeable {
             out.addHits(hb);
         }
         return out.setTookMicros((System.nanoTime() - t0) / 1000).build();
+    }
+
+    /** Phase 2: stored fields and snippets for documents chosen by the broker. */
+    public FetchResponse fetch(FetchRequest req) {
+        FetchResponse.Builder out = FetchResponse.newBuilder().setShardId(shardId);
+        for (DocRef ref : req.getDocsList()) {
+            if (ref.getSegment() < 0 || ref.getSegment() >= index.segments().size()
+                    || ref.getDoc() < 0 || ref.getDoc() >= index.segments().get(ref.getSegment()).docCount()) {
+                throw new IllegalArgumentException("bad doc handle " + ref);
+            }
+            ScoredDoc h = new ScoredDoc(ref.getGlobalId(), 0, ref.getSegment(), ref.getDoc());
+            IndexDocument d = searcher.document(h);
+            if (d.globalId() != ref.getGlobalId()) {
+                throw new IllegalArgumentException("handle " + ref + " points at doc " + d.globalId()
+                        + " (replica serves different segments)");
+            }
+            FetchedDoc.Builder fb = FetchedDoc.newBuilder().setGlobalId(d.globalId()).setTitle(d.title());
+            if (req.getWithSnippets()) {
+                fb.setSnippet(snippets.snippet(d.text(), req.getTermsList()));
+            }
+            out.addDocs(fb);
+        }
+        return out.build();
     }
 
     public TermStatsResponse termStats(TermStatsRequest req) {

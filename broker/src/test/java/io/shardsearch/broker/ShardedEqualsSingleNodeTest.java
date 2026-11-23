@@ -30,7 +30,9 @@ class ShardedEqualsSingleNodeTest {
              Broker single = new Broker(TestCluster.localReplicaSets(tmp.resolve("one"), 1), cfg);
              Broker sharded = new Broker(cluster.grpcReplicaSets(ReplicaSet.Config.defaults()), cfg);
              Broker shardedLocalIdf = new Broker(cluster.grpcReplicaSets(ReplicaSet.Config.defaults()),
-                     cfg.withGlobalIdf(false))) {
+                     cfg.withGlobalIdf(false));
+             Broker singlePhase = new Broker(cluster.grpcReplicaSets(ReplicaSet.Config.defaults()),
+                     cfg.withQueryThenFetch(false))) {
             Random rnd = new Random(2);
             for (int i = 0; i < queries; i++) {
                 SearchRequest req = SearchRequest.of(TestCluster.randomQuery(rnd))
@@ -45,6 +47,7 @@ class ShardedEqualsSingleNodeTest {
                     assertEquals(a.results().get(j).title(), b.results().get(j).title());
                     assertEquals(a.results().get(j).snippet(), b.results().get(j).snippet());
                 }
+                assertEquals(b.results(), singlePhase.search(req).results(), "query-then-fetch == single phase");
                 SearchResponse c = shardedLocalIdf.search(req);
                 if (!a.results().stream().map(SearchResponse.Result::id).toList()
                         .equals(c.results().stream().map(SearchResponse.Result::id).toList())) {

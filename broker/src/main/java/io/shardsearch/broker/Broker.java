@@ -2,6 +2,10 @@ package io.shardsearch.broker;
 
 import io.shardsearch.analysis.Analyzer;
 import io.shardsearch.analysis.EnglishAnalyzer;
+import io.shardsearch.proto.DocRef;
+import io.shardsearch.proto.FetchRequest;
+import io.shardsearch.proto.FetchResponse;
+import io.shardsearch.proto.FetchedDoc;
 import io.shardsearch.proto.Hit;
 import io.shardsearch.proto.ShardSearchRequest;
 import io.shardsearch.proto.ShardSearchResponse;
@@ -35,21 +39,31 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class Broker implements AutoCloseable {
 
     /** Tuning knobs. */
-    public record Config(long queryTimeoutMillis, boolean globalIdf, int cacheEntries, String docUrlPrefix) {
+    public record Config(long queryTimeoutMillis, boolean globalIdf, int cacheEntries, String docUrlPrefix,
+                         boolean queryThenFetch) {
         public static Config defaults() {
-            return new Config(1000, true, 10_000, "https://simple.wikipedia.org/?curid=");
+            return new Config(1000, true, 10_000, "https://simple.wikipedia.org/?curid=", true);
         }
 
         public Config withTimeout(long ms) {
-            return new Config(ms, globalIdf, cacheEntries, docUrlPrefix);
+            return new Config(ms, globalIdf, cacheEntries, docUrlPrefix, queryThenFetch);
         }
 
         public Config withGlobalIdf(boolean g) {
-            return new Config(queryTimeoutMillis, g, cacheEntries, docUrlPrefix);
+            return new Config(queryTimeoutMillis, g, cacheEntries, docUrlPrefix, queryThenFetch);
         }
 
         public Config withCacheEntries(int n) {
-            return new Config(queryTimeoutMillis, globalIdf, n, docUrlPrefix);
+            return new Config(queryTimeoutMillis, globalIdf, n, docUrlPrefix, queryThenFetch);
+        }
+
+        public Config withDocUrlPrefix(String p) {
+            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, p, queryThenFetch);
+        }
+
+        /** false = single phase: every shard returns titles and snippets for its own top k. */
+        public Config withQueryThenFetch(boolean q) {
+            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, docUrlPrefix, q);
         }
     }
 
@@ -134,7 +148,8 @@ public final class Broker implements AutoCloseable {
                 .setQuery(ProtoConvert.toProto(q))
                 .setK(k)
                 .setExhaustive(req.exhaustive())
-                .setWithSnippets(req.snippets())
+                .setWithSnippets(req.snippets() && !config.queryThenFetch())
+                .setIdsOnly(config.queryThenFetch())
                 .setRequestId(Long.toString(requestIds.incrementAndGet()));
         if (config.globalIdf()) {
             FixedStatistics fs = stats.statsFor(q.terms());
@@ -185,11 +200,16 @@ public final class Broker implements AutoCloseable {
         }
         // merge per-shard top k into global top k with the shared total order
         all.sort((a, b) -> ScoredDoc.BEST_FIRST.compare(a.asScored(), b.asScored()));
-        List<SearchResponse.Result> results = new ArrayList<>(Math.min(k, all.size()));
-        for (int i = 0; i < Math.min(k, all.size()); i++) {
-            Candidate c = all.get(i);
-            results.add(new SearchResponse.Result(c.hit.getGlobalId(), c.hit.getTitle(), c.hit.getScore(),
-                    c.hit.getSnippet(), c.shard, config.docUrlPrefix() + c.hit.getGlobalId()));
+        List<Candidate> top = all.subList(0, Math.min(k, all.size()));
+        java.util.Map<Long, FetchedDoc> fetched = config.queryThenFetch()
+                ? fetch(top, q, req.snippets(), deadline, failed) : java.util.Map.of();
+        List<SearchResponse.Result> results = new ArrayList<>(top.size());
+        for (Candidate c : top) {
+            FetchedDoc f = fetched.get(c.hit.getGlobalId());
+            String title = f != null ? f.getTitle() : c.hit.getTitle();
+            String snippet = f != null ? f.getSnippet() : c.hit.getSnippet();
+            results.add(new SearchResponse.Result(c.hit.getGlobalId(), title, c.hit.getScore(),
+                    snippet, c.shard, config.docUrlPrefix() + c.hit.getGlobalId()));
         }
         boolean partial = !failed.isEmpty();
         SearchResponse resp = new SearchResponse(req.query(), q.terms(), q.operator().name(), results, matched, partial,
@@ -198,6 +218,53 @@ public final class Broker implements AutoCloseable {
             cache.put(cacheKey, resp);
         }
         return resp;
+    }
+
+    /**
+     * Phase 2 of query-then-fetch: only the documents in the global top k need titles and
+     * snippets, so each shard that owns some of them gets one Fetch call (in parallel, with
+     * failover). Snippets cost a full re-analysis of an article, so this cuts that work from
+     * S x k documents to k. A shard whose fetch fails is reported as failed (partial results).
+     */
+    private java.util.Map<Long, FetchedDoc> fetch(List<Candidate> top, Query q, boolean snippets, long deadline,
+                                                  List<Integer> failed) {
+        java.util.Map<Integer, FetchRequest.Builder> byShard = new java.util.TreeMap<>();
+        for (Candidate c : top) {
+            byShard.computeIfAbsent(c.shard, x -> FetchRequest.newBuilder().addAllTerms(q.terms()).setWithSnippets(snippets))
+                    .addDocs(DocRef.newBuilder().setGlobalId(c.hit.getGlobalId())
+                            .setSegment(c.hit.getSegment()).setDoc(c.hit.getDoc()));
+        }
+        // the fetch gets the remaining query time, but never less than a small floor
+        long remaining = Math.max(50, TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime()));
+        java.util.Map<Integer, CompletableFuture<FetchResponse>> futures = new java.util.TreeMap<>();
+        for (var e : byShard.entrySet()) {
+            futures.put(e.getKey(), shardById(e.getKey()).fetch(e.getValue().build(), remaining));
+        }
+        java.util.Map<Long, FetchedDoc> out = new java.util.HashMap<>();
+        for (var e : futures.entrySet()) {
+            try {
+                for (FetchedDoc d : e.getValue().get(remaining, TimeUnit.MILLISECONDS).getDocsList()) {
+                    out.put(d.getGlobalId(), d);
+                }
+            } catch (Exception ex) {
+                if (ex instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                if (!failed.contains(e.getKey())) {
+                    failed.add(e.getKey());
+                }
+            }
+        }
+        return out;
+    }
+
+    private ReplicaSet shardById(int id) {
+        for (ReplicaSet rs : shards) {
+            if (rs.shardId() == id) {
+                return rs;
+            }
+        }
+        throw new IllegalStateException("no shard " + id);
     }
 
     private record Candidate(Hit hit, int shard) {
