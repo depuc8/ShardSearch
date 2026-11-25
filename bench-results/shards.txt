@@ -1,0 +1,10 @@
+setup: OpenJDK 64-Bit Server VM 21.0.13.1, 16 cpus, max heap 8192 MB, JVM 21.0.13.1+2-LTS, os Linux 6.19.10-300.fc44.x86_64
+Shard count: same corpus split into S document-partitioned shards, in-JVM gRPC shard servers on one machine, broker with global IDF, snippets on, cache off
+S=1 1 client : n=2000 p50=2.05ms p90=4.46ms p99=7.28ms max=14.96ms mean=2.40ms qps=415  avg shard work 0.62 ms, avg slowest shard 0.62 ms
+S=1 8 clients: n=48363 p50=1.28ms p90=3.21ms p99=5.44ms max=15.10ms mean=1.65ms qps=4835
+S=2 1 client : n=2000 p50=1.64ms p90=3.36ms p99=5.62ms max=10.53ms mean=1.87ms qps=533  avg shard work 0.44 ms, avg slowest shard 0.48 ms
+S=2 8 clients: n=50263 p50=1.37ms p90=2.65ms p99=4.46ms max=16.74ms mean=1.59ms qps=5025
+S=4 1 client : n=2000 p50=0.75ms p90=1.49ms p99=2.66ms max=11.38ms mean=0.90ms qps=1111  avg shard work 0.18 ms, avg slowest shard 0.22 ms
+S=4 8 clients: n=40814 p50=1.82ms p90=2.75ms p99=4.77ms max=17.12ms mean=1.96ms qps=4080
+S=8 1 client : n=2000 p50=0.73ms p90=1.36ms p99=2.76ms max=7.26ms mean=0.86ms qps=1157  avg shard work 0.11 ms, avg slowest shard 0.15 ms
+S=8 8 clients: n=31065 p50=2.47ms p90=3.39ms p99=5.29ms max=18.08ms mean=2.57ms qps=3106

@@ -1,0 +1,4 @@
+setup: OpenJDK 64-Bit Server VM 21.0.13.1, 16 cpus, max heap 6144 MB, JVM 21.0.13.1+2-LTS, os Linux 6.19.10-300.fc44.x86_64
+Failure drill: 2 shards x 2 replicas (in-JVM gRPC), 8 closed-loop clients, 20 s, shard 0 replica 0 killed at t=10000 ms, hedge=0 ms
+queries=90737 failed=0 partial=0
+p99 per 250 ms window: before kill avg 4.38 ms, worst window around the kill 6.83 ms, after (1 replica left) avg 4.35 ms

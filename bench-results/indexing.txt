@@ -1,0 +1,8 @@
+setup: OpenJDK 64-Bit Server VM 21.0.13.1, 16 cpus, max heap 8192 MB, JVM 21.0.13.1+2-LTS, os Linux 6.19.10-300.fc44.x86_64
+Indexing speed vs threads (1 shard, 1 GB RAM buffer, force-merge to 1 segment)
+threads= 1     61.7 s     4,649 docs/s  flush 8,729 ms  merge 3,160 ms (1 merges)
+threads= 2     32.5 s     8,835 docs/s  flush 8,648 ms  merge 2,858 ms (1 merges)
+threads= 4     19.9 s    14,437 docs/s  flush 9,622 ms  merge 3,254 ms (1 merges)
+threads= 8     16.4 s    17,500 docs/s  flush 11,758 ms  merge 3,646 ms (1 merges)
+threads=12     17.5 s    16,418 docs/s  flush 14,415 ms  merge 6,677 ms (2 merges)
+threads=16     17.7 s    16,186 docs/s  flush 17,204 ms  merge 6,456 ms (3 merges)

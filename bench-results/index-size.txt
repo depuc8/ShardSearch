@@ -1,0 +1,20 @@
+documents:                286,846
+distinct terms (sum/seg): 787,302
+postings (doc,term) pairs:21,136,801
+token occurrences:        38,137,573
+raw text:                 318,787,548 bytes
+docs+freqs uncompressed:  169,094,408 bytes
+docs+freqs gap+vbyte:     36,707,379 bytes (4.61x smaller)
+positions uncompressed:   152,550,292 bytes
+positions gap+vbyte:      50,958,672 bytes (2.99x smaller)
+  postings.doc        36,707,379 bytes
+  postings.pos        50,958,672 bytes
+  postings.skp         5,939,640 bytes
+  terms.dict          17,067,848 bytes
+  doclens.dat          1,147,384 bytes
+  globalids.dat        2,294,768 bytes
+  store.dat          157,076,813 bytes
+  store.idx            2,294,776 bytes
+  total              273,487,280 bytes
+inverted index (no store) = 35.8% of raw text; with store = 85.8%
+

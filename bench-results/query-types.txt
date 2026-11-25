@@ -1,0 +1,20 @@
+setup: OpenJDK 64-Bit Server VM 21.0.13.1, 16 cpus, max heap 6144 MB, JVM 21.0.13.1+2-LTS, os Linux 6.19.10-300.fc44.x86_64
+Query cost by type, single node, single thread, top 10, 286846 docs
+ALL      AND EXHAUSTIVE n=2000 p50=0.05ms p90=0.60ms p99=1.03ms max=2.40ms mean=0.19ms  docs scored avg 3,373
+ALL      OR  EXHAUSTIVE n=2000 p50=0.25ms p90=1.16ms p99=2.36ms max=4.34ms mean=0.43ms  docs scored avg 21,961
+ALL      OR  WAND       n=2000 p50=0.12ms p90=1.33ms p99=2.19ms max=3.33ms mean=0.38ms  docs scored avg 1,957
+common   AND EXHAUSTIVE n=377 p50=0.58ms p90=0.89ms p99=1.31ms max=2.56ms mean=0.60ms  docs scored avg 2,437
+common   OR  EXHAUSTIVE n=377 p50=1.02ms p90=1.78ms p99=3.24ms max=3.70ms mean=1.13ms  docs scored avg 53,472
+common   OR  WAND       n=377 p50=1.30ms p90=1.92ms p99=2.71ms max=2.85ms mean=1.30ms  docs scored avg 4,079
+common1  AND EXHAUSTIVE n=225 p50=0.25ms p90=0.50ms p99=0.97ms max=1.67ms mean=0.30ms  docs scored avg 23,854
+common1  OR  EXHAUSTIVE n=225 p50=0.24ms p90=0.47ms p99=0.92ms max=1.67ms mean=0.29ms  docs scored avg 23,854
+common1  OR  WAND       n=225 p50=0.11ms p90=0.17ms p99=0.23ms max=0.31ms mean=0.11ms  docs scored avg 3,864
+mixed    AND EXHAUSTIVE n=397 p50=0.06ms p90=0.35ms p99=0.88ms max=1.54ms mean=0.13ms  docs scored avg 863
+mixed    OR  EXHAUSTIVE n=397 p50=0.33ms p90=0.72ms p99=2.02ms max=2.16ms mean=0.42ms  docs scored avg 26,725
+mixed    OR  WAND       n=397 p50=0.14ms p90=0.60ms p99=1.31ms max=1.58ms mean=0.25ms  docs scored avg 2,185
+rare1    AND EXHAUSTIVE n=195 p50=0.00ms p90=0.00ms p99=0.01ms max=0.02ms mean=0.00ms  docs scored avg 6
+rare1    OR  EXHAUSTIVE n=195 p50=0.00ms p90=0.00ms p99=0.01ms max=0.01ms mean=0.00ms  docs scored avg 6
+rare1    OR  WAND       n=195 p50=0.00ms p90=0.00ms p99=0.00ms max=0.01ms mean=0.00ms  docs scored avg 6
+title    AND EXHAUSTIVE n=806 p50=0.01ms p90=0.12ms p99=0.36ms max=0.81ms mean=0.04ms  docs scored avg 144
+title    OR  EXHAUSTIVE n=806 p50=0.06ms p90=0.67ms p99=2.21ms max=4.25ms mean=0.23ms  docs scored avg 9,659
+title    OR  WAND       n=806 p50=0.06ms p90=0.48ms p99=1.48ms max=3.27ms mean=0.18ms  docs scored avg 792

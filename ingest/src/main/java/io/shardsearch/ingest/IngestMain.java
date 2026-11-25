@@ -13,7 +13,8 @@ import java.util.zip.GZIPOutputStream;
  * Command-line entry point for the ingestion step.
  *
  * <pre>
- *   ingest stats   &lt;dump&gt;                         one streaming pass, prints counts and throughput
+ *   ingest stats   &lt;dump&gt; [--raw]                 one streaming pass, prints counts and throughput
+ *                                                 (--raw: XML parsing only, no wikitext cleaning)
  *   ingest extract &lt;dump&gt; &lt;out.jsonl[.gz]&gt; [--links] [--limit N]
  *                                                 writes one JSON object per article (used by Spark)
  * </pre>
@@ -29,7 +30,7 @@ public final class IngestMain {
             return;
         }
         switch (args[0]) {
-            case "stats" -> stats(Path.of(args[1]));
+            case "stats" -> stats(Path.of(args[1]), args.length > 2 && args[2].equals("--raw"));
             case "extract" -> {
                 if (args.length < 3) {
                     usage();
@@ -54,12 +55,12 @@ public final class IngestMain {
         System.err.println("usage: ingest stats <dump> | ingest extract <dump> <out.jsonl[.gz]> [--links] [--limit N]");
     }
 
-    static void stats(Path dump) throws IOException {
+    static void stats(Path dump, boolean raw) throws IOException {
         long t0 = System.nanoTime();
         long docs = 0;
         long chars = 0;
         long maxLen = 0;
-        try (WikiDumpReader reader = WikiDumpReader.open(dump, false)) {
+        try (WikiDumpReader reader = raw ? WikiDumpReader.open(dump, false).rawText() : WikiDumpReader.open(dump, false)) {
             while (reader.hasNext()) {
                 WikiDocument d = reader.next();
                 docs++;
