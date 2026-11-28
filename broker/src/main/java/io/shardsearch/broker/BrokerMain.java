@@ -23,6 +23,7 @@ import java.util.stream.Stream;
  *   Options: --no-global-idf true, --cache-size 10000, --url-prefix https://en.wikipedia.org/?curid=
  *            --attempt-timeout-ms 300 (failover), --hedge-ms 0 (hedged requests off),
  *            --health-interval-ms 1000, --single-phase true (shards return snippets directly)
+ *            --cloudwatch-namespace ShardSearch [--cluster-name prod] (publish metrics every 60 s)
  * </pre>
  */
 public final class BrokerMain {
@@ -56,6 +57,11 @@ public final class BrokerMain {
         }
         Broker broker = new Broker(shards, cfg).startHealthChecks(Long.parseLong(o.getOrDefault("health-interval-ms", "1000")));
         BrokerServer server = new BrokerServer(broker, Integer.parseInt(o.getOrDefault("port", "8080")));
+        if (o.containsKey("cloudwatch-namespace")) {
+            new CloudWatchReporter(broker, o.get("cloudwatch-namespace"), o.getOrDefault("cluster-name", "shardsearch"),
+                    Long.parseLong(o.getOrDefault("cloudwatch-interval-s", "60")));
+            System.out.println("publishing metrics to CloudWatch namespace " + o.get("cloudwatch-namespace"));
+        }
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.close();
             broker.close();
