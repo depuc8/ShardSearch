@@ -23,6 +23,7 @@ import java.util.stream.Stream;
  *   Options: --no-global-idf true, --cache-size 10000, --url-prefix https://en.wikipedia.org/?curid=
  *            --attempt-timeout-ms 300 (failover), --hedge-ms 0 (hedged requests off),
  *            --health-interval-ms 1000, --single-phase true (shards return snippets directly)
+ *            --no-title-boost true (rank on body BM25 only)
  *            --cloudwatch-namespace ShardSearch [--cluster-name prod] (publish metrics every 60 s)
  * </pre>
  */
@@ -41,7 +42,8 @@ public final class BrokerMain {
                 !Boolean.parseBoolean(o.getOrDefault("no-global-idf", "false")),
                 Integer.parseInt(o.getOrDefault("cache-size", "10000")),
                 o.getOrDefault("url-prefix", "https://simple.wikipedia.org/?curid="),
-                !Boolean.parseBoolean(o.getOrDefault("single-phase", "false")));
+                !Boolean.parseBoolean(o.getOrDefault("single-phase", "false")),
+                !Boolean.parseBoolean(o.getOrDefault("no-title-boost", "false")));
         ReplicaSet.Config rcfg = new ReplicaSet.Config(
                 Long.parseLong(o.getOrDefault("attempt-timeout-ms", "300")),
                 Long.parseLong(o.getOrDefault("hedge-ms", "0")));

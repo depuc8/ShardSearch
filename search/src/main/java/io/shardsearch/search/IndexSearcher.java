@@ -31,11 +31,18 @@ public final class IndexSearcher {
 
     private final List<? extends SegmentReader> segments;
     private final Scorer scorer;
+    private final Scorer titleScorer;
     private final LocalStatistics localStats;
 
     public IndexSearcher(List<? extends SegmentReader> segments, Scorer scorer) {
+        this(segments, scorer, new TitleScorer());
+    }
+
+    /** @param titleScorer scores title-field ("t:") terms added by a title-boosted query */
+    public IndexSearcher(List<? extends SegmentReader> segments, Scorer scorer, Scorer titleScorer) {
         this.segments = List.copyOf(segments);
         this.scorer = scorer;
+        this.titleScorer = titleScorer;
         this.localStats = new LocalStatistics(this.segments);
     }
 
@@ -68,7 +75,7 @@ public final class IndexSearcher {
         boolean anyRequired = false;
         for (int i = 0; i < m; i++) {
             String t = q.terms().get(i);
-            weights[i] = scorer.weight(stats.docFreq(t), stats.collection());
+            weights[i] = (q.isTitleTerm(i) ? titleScorer : scorer).weight(stats.docFreq(t), stats.collection());
             required[i] = q.isRequired(i);
             anyRequired |= required[i];
             for (Query.Phrase p : q.phrases()) {

@@ -22,6 +22,14 @@ public final class QueryParser {
     }
 
     public Query parse(String input, Operator defaultOperator) {
+        return parse(input, defaultOperator, false);
+    }
+
+    /**
+     * @param titleBoost also add an optional title-field clause for every keyword, so documents
+     *                   whose title contains the query words rank higher
+     */
+    public Query parse(String input, Operator defaultOperator, boolean titleBoost) {
         Operator op = defaultOperator;
         LinkedHashSet<String> terms = new LinkedHashSet<>();
         List<Query.Phrase> phrases = new ArrayList<>();
@@ -65,6 +73,13 @@ public final class QueryParser {
             }
         }
         terms.addAll(analyzer.terms(rest));
+        if (titleBoost && !terms.isEmpty()) {
+            List<String> body = List.copyOf(terms);
+            for (String t : body) {
+                terms.add(io.shardsearch.index.MemoryIndex.TITLE_PREFIX + t);
+            }
+            terms.add(io.shardsearch.index.MemoryIndex.EXACT_TITLE_PREFIX + String.join(" ", body));
+        }
         return new Query(List.copyOf(terms), List.copyOf(phrases), op);
     }
 }

@@ -17,6 +17,23 @@ import java.util.Map;
  */
 public final class MemoryIndex implements SegmentReader {
 
+    /**
+     * Prefix of title-field terms. Analyzer output never contains ':', so "t:paris" (the title
+     * field) can never collide with a body term.
+     */
+    public static final String TITLE_PREFIX = "t:";
+
+    /**
+     * Prefix of the whole-title term: the analysed title as one term ("T:solar system"), so a
+     * query that is exactly an article's title can be boosted (navigational queries).
+     */
+    public static final String EXACT_TITLE_PREFIX = "T:";
+
+    /** True for title-field terms of either kind. */
+    public static boolean isTitleTerm(String term) {
+        return term.length() > 1 && term.charAt(1) == ':' && (term.charAt(0) == 't' || term.charAt(0) == 'T');
+    }
+
     /** Postings for one term, kept as parallel primitive arrays. */
     static final class TermBuffer {
         final IntList docs = new IntList(2);
@@ -60,6 +77,16 @@ public final class MemoryIndex implements SegmentReader {
             length[0]++;
         });
         int dl = length[0];
+        // title field: each title term again under TITLE_PREFIX, for title boosting. These do not
+        // count towards the document length (the title is already part of the body text).
+        StringBuilder exact = new StringBuilder();
+        analyzer.analyze(doc.title(), (term, pos, s, e) -> {
+            perDoc.computeIfAbsent(TITLE_PREFIX + term, k -> new IntList(1)).add(pos);
+            exact.append(exact.isEmpty() ? "" : " ").append(term);
+        });
+        if (!exact.isEmpty()) {
+            perDoc.computeIfAbsent(EXACT_TITLE_PREFIX + exact, k -> new IntList(1)).add(0);
+        }
         for (Map.Entry<String, IntList> en : perDoc.entrySet()) {
             TermBuffer tb = terms.get(en.getKey());
             if (tb == null) {

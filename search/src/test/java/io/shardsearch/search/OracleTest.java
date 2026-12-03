@@ -29,7 +29,7 @@ class OracleTest {
         int nonEmpty = 0;
         for (int i = 0; i < queries; i++) {
             String raw = corpus.randomQuery();
-            Query q = parser.parse(raw, corpus.randomOperator());
+            Query q = parser.parse(raw, corpus.randomOperator(), i % 2 == 1);
             List<ScoredDoc> expected = oracle.search(q, k);
             for (IndexSearcher.Mode mode : IndexSearcher.Mode.values()) {
                 TopDocs got = searcher.search(q, k, searcher.localStatistics(), mode);

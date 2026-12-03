@@ -40,30 +40,35 @@ public final class Broker implements AutoCloseable {
 
     /** Tuning knobs. */
     public record Config(long queryTimeoutMillis, boolean globalIdf, int cacheEntries, String docUrlPrefix,
-                         boolean queryThenFetch) {
+                         boolean queryThenFetch, boolean titleBoost) {
         public static Config defaults() {
-            return new Config(1000, true, 10_000, "https://simple.wikipedia.org/?curid=", true);
+            return new Config(1000, true, 10_000, "https://simple.wikipedia.org/?curid=", true, true);
+        }
+
+        /** Rank documents whose title contains the query words higher. */
+        public Config withTitleBoost(boolean t) {
+            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, docUrlPrefix, queryThenFetch, t);
         }
 
         public Config withTimeout(long ms) {
-            return new Config(ms, globalIdf, cacheEntries, docUrlPrefix, queryThenFetch);
+            return new Config(ms, globalIdf, cacheEntries, docUrlPrefix, queryThenFetch, titleBoost);
         }
 
         public Config withGlobalIdf(boolean g) {
-            return new Config(queryTimeoutMillis, g, cacheEntries, docUrlPrefix, queryThenFetch);
+            return new Config(queryTimeoutMillis, g, cacheEntries, docUrlPrefix, queryThenFetch, titleBoost);
         }
 
         public Config withCacheEntries(int n) {
-            return new Config(queryTimeoutMillis, globalIdf, n, docUrlPrefix, queryThenFetch);
+            return new Config(queryTimeoutMillis, globalIdf, n, docUrlPrefix, queryThenFetch, titleBoost);
         }
 
         public Config withDocUrlPrefix(String p) {
-            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, p, queryThenFetch);
+            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, p, queryThenFetch, titleBoost);
         }
 
         /** false = single phase: every shard returns titles and snippets for its own top k. */
         public Config withQueryThenFetch(boolean q) {
-            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, docUrlPrefix, q);
+            return new Config(queryTimeoutMillis, globalIdf, cacheEntries, docUrlPrefix, q, titleBoost);
         }
     }
 
@@ -128,7 +133,7 @@ public final class Broker implements AutoCloseable {
 
     private SearchResponse doSearch(SearchRequest req, long t0) {
         long deadline = t0 + TimeUnit.MILLISECONDS.toNanos(config.queryTimeoutMillis());
-        Query q = parser.parse(req.query(), req.operator());
+        Query q = parser.parse(req.query(), req.operator(), config.titleBoost());
         int k = Math.max(1, Math.min(req.k(), 1000));
         if (q.isEmpty()) {
             return new SearchResponse(req.query(), List.of(), q.operator().name(), List.of(), 0, false, List.of(), false,
@@ -212,7 +217,8 @@ public final class Broker implements AutoCloseable {
                     snippet, c.shard, config.docUrlPrefix() + c.hit.getGlobalId()));
         }
         boolean partial = !failed.isEmpty();
-        SearchResponse resp = new SearchResponse(req.query(), q.terms(), q.operator().name(), results, matched, partial,
+        List<String> shownTerms = q.terms().stream().filter(t -> !io.shardsearch.index.MemoryIndex.isTitleTerm(t)).toList();
+        SearchResponse resp = new SearchResponse(req.query(), shownTerms, q.operator().name(), results, matched, partial,
                 failed, false, millisSince(t0), statuses);
         if (req.useCache() && !partial) {
             cache.put(cacheKey, resp);

@@ -20,6 +20,7 @@ public final class BruteForceSearcher {
     private final List<IndexDocument> docs;
     private final Analyzer analyzer;
     private final Scorer scorer;
+    private final Scorer titleScorer = new TitleScorer();
     private final CollectionStats collection;
     private final Map<String, Long> docFreqs = new HashMap<>();
 
@@ -33,6 +34,13 @@ public final class BruteForceSearcher {
             tokens += terms.size();
             for (String t : new HashSet<>(terms)) {
                 docFreqs.merge(t, 1L, Long::sum);
+            }
+            List<String> titleTerms = analyzer.terms(d.title());
+            for (String t : new HashSet<>(titleTerms)) {
+                docFreqs.merge(io.shardsearch.index.MemoryIndex.TITLE_PREFIX + t, 1L, Long::sum);
+            }
+            if (!titleTerms.isEmpty()) {
+                docFreqs.merge(io.shardsearch.index.MemoryIndex.EXACT_TITLE_PREFIX + String.join(" ", titleTerms), 1L, Long::sum);
             }
         }
         this.collection = new CollectionStats(this.docs.size(), tokens);
@@ -51,7 +59,7 @@ public final class BruteForceSearcher {
         int m = q.terms().size();
         Scorer.TermWeight[] w = new Scorer.TermWeight[m];
         for (int i = 0; i < m; i++) {
-            w[i] = scorer.weight(docFreqs.getOrDefault(q.terms().get(i), 0L), collection);
+            w[i] = (q.isTitleTerm(i) ? titleScorer : scorer).weight(docFreqs.getOrDefault(q.terms().get(i), 0L), collection);
         }
         List<ScoredDoc> all = new ArrayList<>();
         for (int d = 0; d < docs.size(); d++) {
@@ -62,6 +70,15 @@ public final class BruteForceSearcher {
                 positions.computeIfAbsent(t, x -> new ArrayList<>()).add(p);
                 dl[0]++;
             });
+            List<String> titleTerms = new ArrayList<>();
+            analyzer.analyze(doc.title(), (t, p, s, e) -> {
+                positions.computeIfAbsent(io.shardsearch.index.MemoryIndex.TITLE_PREFIX + t, x -> new ArrayList<>()).add(p);
+                titleTerms.add(t);
+            });
+            if (!titleTerms.isEmpty()) {
+                positions.computeIfAbsent(io.shardsearch.index.MemoryIndex.EXACT_TITLE_PREFIX + String.join(" ", titleTerms),
+                        x -> new ArrayList<>()).add(0);
+            }
             boolean anyMatch = false;
             boolean ok = true;
             for (int i = 0; i < m; i++) {

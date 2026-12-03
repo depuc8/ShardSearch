@@ -41,12 +41,20 @@ public record Query(List<String> terms, List<Phrase> phrases, Operator operator)
         return terms.isEmpty();
     }
 
+    /** True if term {@code i} is a title-field term (scored as a boost, never required). */
+    public boolean isTitleTerm(int i) {
+        return io.shardsearch.index.MemoryIndex.isTitleTerm(terms.get(i));
+    }
+
     /** True if term {@code i} must occur in every match. */
     public boolean isRequired(int i) {
+        String t = terms.get(i);
+        if (isTitleTerm(i)) {
+            return false;
+        }
         if (operator == Operator.AND) {
             return true;
         }
-        String t = terms.get(i);
         for (Phrase p : phrases) {
             if (p.terms().contains(t)) {
                 return true;
