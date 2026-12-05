@@ -52,6 +52,13 @@ public final class LocalShardClient implements ShardClient {
     }
 
     @Override
+    public CompletableFuture<io.shardsearch.proto.SuggestResponse> suggest(io.shardsearch.proto.SuggestRequest request,
+                                                                            long timeoutMillis) {
+        return CompletableFuture.supplyAsync(() -> service.suggest(request), executor)
+                .orTimeout(timeoutMillis, TimeUnit.MILLISECONDS);
+    }
+
+    @Override
     public void close() {
     }
 }

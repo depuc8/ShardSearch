@@ -273,6 +273,34 @@ public final class Broker implements AutoCloseable {
         throw new IllegalStateException("no shard " + id);
     }
 
+    /** One autocomplete entry. */
+    public record Suggestion(long id, String title, double weight) {
+    }
+
+    /** Title autocomplete: asks every shard, keeps the k heaviest. Shards that miss the deadline are skipped. */
+    public List<Suggestion> suggest(String prefix, int k) {
+        io.shardsearch.proto.SuggestRequest req = io.shardsearch.proto.SuggestRequest.newBuilder().setPrefix(prefix).setK(k).build();
+        long timeout = Math.min(config.queryTimeoutMillis(), 300);
+        List<CompletableFuture<io.shardsearch.proto.SuggestResponse>> fs = new ArrayList<>();
+        for (ReplicaSet rs : shards) {
+            fs.add(rs.suggest(req, timeout));
+        }
+        List<Suggestion> all = new ArrayList<>();
+        for (var f : fs) {
+            try {
+                for (var s : f.get(timeout + 50, TimeUnit.MILLISECONDS).getSuggestionsList()) {
+                    all.add(new Suggestion(s.getGlobalId(), s.getTitle(), s.getWeight()));
+                }
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+        all.sort((a, b) -> a.weight() != b.weight() ? Double.compare(b.weight(), a.weight()) : Long.compare(a.id(), b.id()));
+        return all.subList(0, Math.min(k, all.size()));
+    }
+
     private record Candidate(Hit hit, int shard) {
         ScoredDoc asScored() {
             return new ScoredDoc(hit.getGlobalId(), hit.getScore(), shard, 0);

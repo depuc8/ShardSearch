@@ -139,6 +139,11 @@ public final class ReplicaSet implements AutoCloseable {
         return call(c -> t -> c.fetch(req, t), timeoutMillis, config.hedgeAfterMillis());
     }
 
+    public CompletableFuture<io.shardsearch.proto.SuggestResponse> suggest(io.shardsearch.proto.SuggestRequest req,
+                                                                            long timeoutMillis) {
+        return call(c -> t -> c.suggest(req, t), timeoutMillis, 0);
+    }
+
     /** Pings every replica once; used by {@link HealthChecker}. */
     void checkHealth(long timeoutMillis) {
         for (Replica r : replicas) {

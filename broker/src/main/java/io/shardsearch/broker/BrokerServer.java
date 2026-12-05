@@ -14,6 +14,7 @@ import java.util.Map;
  *
  * <pre>
  *   GET /api/search?q=...&amp;k=10&amp;op=or|and&amp;snippets=true&amp;cache=true&amp;exhaustive=false
+ *   GET /api/suggest?q=sol   title autocomplete
  *   GET /api/health     cluster view: every shard, every replica, healthy or not
  *   GET /api/metrics    latency percentiles and counters
  *   GET /               the one-page search UI
@@ -37,6 +38,10 @@ public final class BrokerServer implements AutoCloseable {
         });
         app.get("/api/search", this::search);
         app.get("/api/health", this::health);
+        app.get("/api/suggest", ctx -> {
+            String q = ctx.queryParam("q");
+            ctx.json(q == null || q.isBlank() ? List.of() : broker.suggest(q, parseInt(ctx.queryParam("k"), 8)));
+        });
         app.get("/api/metrics", ctx -> ctx.json(broker.metrics().summary()));
         app.exception(IllegalArgumentException.class, (e, ctx) -> ctx.status(400).json(Map.of("error", e.getMessage())));
         app.start(port);

@@ -62,6 +62,16 @@ public final class ShardGrpcService extends ShardServiceGrpc.ShardServiceImplBas
     }
 
     @Override
+    public void suggest(io.shardsearch.proto.SuggestRequest request, StreamObserver<io.shardsearch.proto.SuggestResponse> obs) {
+        try {
+            obs.onNext(service.suggest(request));
+            obs.onCompleted();
+        } catch (RuntimeException e) {
+            obs.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
     public void health(HealthRequest request, StreamObserver<HealthResponse> obs) {
         obs.onNext(service.health());
         obs.onCompleted();

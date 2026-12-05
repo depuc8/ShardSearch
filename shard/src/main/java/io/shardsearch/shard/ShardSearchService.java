@@ -33,6 +33,7 @@ public final class ShardSearchService implements Closeable {
     private final Index index;
     private final IndexSearcher searcher;
     private final SnippetGenerator snippets;
+    private final io.shardsearch.search.TitleSuggester suggester;
     private final int shardId;
     private final int numShards;
     private final String replicaId;
@@ -49,6 +50,7 @@ public final class ShardSearchService implements Closeable {
         this.index = index;
         this.searcher = new IndexSearcher(index.segments(), scorer);
         this.snippets = new SnippetGenerator(analyzer);
+        this.suggester = new io.shardsearch.search.TitleSuggester(index.segments(), analyzer);
         this.shardId = index.manifest().shard();
         this.numShards = index.manifest().shards();
         this.replicaId = replicaId;
@@ -91,6 +93,16 @@ public final class ShardSearchService implements Closeable {
             out.addHits(hb);
         }
         return out.setTookMicros((System.nanoTime() - t0) / 1000).build();
+    }
+
+    public io.shardsearch.proto.SuggestResponse suggest(io.shardsearch.proto.SuggestRequest req) {
+        var out = io.shardsearch.proto.SuggestResponse.newBuilder();
+        int k = Math.max(1, Math.min(req.getK() == 0 ? 8 : req.getK(), 50));
+        for (var s : suggester.suggest(req.getPrefix(), k)) {
+            out.addSuggestions(io.shardsearch.proto.Suggestion.newBuilder()
+                    .setGlobalId(s.globalId()).setTitle(s.title()).setWeight(s.weight()));
+        }
+        return out.build();
     }
 
     /** Phase 2: stored fields and snippets for documents chosen by the broker. */

@@ -16,6 +16,23 @@ service ShardService {
   rpc Health(HealthRequest) returns (HealthResponse);
   // Phase 2 of query-then-fetch: titles and snippets for the documents that made the global top k.
   rpc Fetch(FetchRequest) returns (FetchResponse);
+  // Title autocomplete: articles whose title starts with the typed prefix.
+  rpc Suggest(SuggestRequest) returns (SuggestResponse);
+}
+
+message SuggestRequest {
+  string prefix = 1;
+  int32 k = 2;
+}
+
+message Suggestion {
+  int64 global_id = 1;
+  string title = 2;
+  double weight = 3;  // article length in tokens: a cheap popularity proxy
+}
+
+message SuggestResponse {
+  repeated Suggestion suggestions = 1;
 }
 
 enum Operator {

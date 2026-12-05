@@ -54,9 +54,10 @@
     <div class="tag">BM25 over Wikipedia, sharded, from scratch</div>
   </header>
   <form id="f" autocomplete="off">
-    <input id="q" type="search" placeholder="Search Wikipedia… try &quot;solar system&quot; or cats AND dogs" autofocus>
+    <input id="q" type="search" list="sugg" placeholder="Search Wikipedia… try &quot;solar system&quot; or cats AND dogs" autofocus>
     <button>Search</button>
   </form>
+  <datalist id="sugg"></datalist>
   <div class="opts">
     <label><input type="radio" name="op" value="or" checked> any word (OR)</label>
     <label><input type="radio" name="op" value="and"> all words (AND)</label>
@@ -87,7 +88,11 @@ async function search(q, push = true) {
     $('meta').textContent = 'Error: ' + e.message;
     return;
   }
-  const rtt = performance.now() - t0;
+  render(r, performance.now() - t0);
+  loadHealth();
+}
+
+function render(r, rtt) {
   $('meta').innerHTML = `${r.matched.toLocaleString()} matching documents scored · `
     + `${r.tookMillis.toFixed(1)} ms in broker · ${rtt.toFixed(0)} ms round trip`
     + (r.cached ? ' · <span class="chip">cached</span>' : '')
@@ -103,7 +108,6 @@ async function search(q, push = true) {
       <div class="facts"><span class="chip">score ${h.score.toFixed(3)}</span>
         <span class="chip">shard ${h.shard}</span><span class="chip">id ${h.id}</span></div>
     </li>`).join('') : '<div class="empty">No results.</div>';
-  loadHealth();
 }
 
 async function loadHealth() {
@@ -115,6 +119,19 @@ async function loadHealth() {
       ).join('') + '</span>').join('');
   } catch (e) { /* broker unreachable: the search call reports it */ }
 }
+
+let suggTimer;
+$('q').addEventListener('input', () => {
+  clearTimeout(suggTimer);
+  const q = $('q').value;
+  if (q.trim().length < 2) return;
+  suggTimer = setTimeout(async () => {
+    try {
+      const s = await (await fetch('/api/suggest?' + new URLSearchParams({ q, k: 8 }))).json();
+      $('sugg').innerHTML = s.map((x) => `<option value="${esc(x.title)}">`).join('');
+    } catch (e) { /* suggestions are best effort */ }
+  }, 120);
+});
 
 $('f').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); });
 const init = new URLSearchParams(location.search);

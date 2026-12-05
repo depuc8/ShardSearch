@@ -27,6 +27,9 @@ public interface ShardClient extends AutoCloseable {
 
     CompletableFuture<FetchResponse> fetch(FetchRequest request, long timeoutMillis);
 
+    CompletableFuture<io.shardsearch.proto.SuggestResponse> suggest(io.shardsearch.proto.SuggestRequest request,
+                                                                     long timeoutMillis);
+
     @Override
     void close();
 }

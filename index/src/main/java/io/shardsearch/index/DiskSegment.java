@@ -186,6 +186,19 @@ public final class DiskSegment implements SegmentReader {
         return Arrays.binarySearch(terms, term);
     }
 
+    /** Terms starting with {@code prefix}, in sorted order, at most {@code limit} of them. O(log V + limit). */
+    public java.util.List<String> termsWithPrefix(String prefix, int limit) {
+        int i = termOrd(prefix);
+        if (i < 0) {
+            i = -i - 1;
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (; i < terms.length && out.size() < limit && terms[i].startsWith(prefix); i++) {
+            out.add(terms[i]);
+        }
+        return out;
+    }
+
     String termAt(int ord) {
         return terms[ord];
     }

@@ -60,6 +60,12 @@ public final class GrpcShardClient implements ShardClient {
         return toCompletable(stub.withDeadlineAfter(timeoutMillis, TimeUnit.MILLISECONDS).fetch(request));
     }
 
+    @Override
+    public CompletableFuture<io.shardsearch.proto.SuggestResponse> suggest(io.shardsearch.proto.SuggestRequest request,
+                                                                            long timeoutMillis) {
+        return toCompletable(stub.withDeadlineAfter(timeoutMillis, TimeUnit.MILLISECONDS).suggest(request));
+    }
+
     private static <T> CompletableFuture<T> toCompletable(ListenableFuture<T> lf) {
         CompletableFuture<T> cf = new CompletableFuture<>();
         Futures.addCallback(lf, new FutureCallback<>() {
