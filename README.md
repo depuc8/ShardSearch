@@ -482,7 +482,16 @@ java -cp ingest/target/shardsearch-indexer.jar io.shardsearch.ingest.IngestMain 
 spark-submit mining/corpus_mining.py data/simplewiki.jsonl.gz docs/results/mining
 ```
 
-Results are in [`docs/results/mining/summary.txt`](docs/results/mining/summary.txt).
+Results from Spark 4.0.1 in `local[*]` mode on the laptop (49 s), in
+[`docs/results/mining/`](docs/results/mining/summary.txt):
+
+- **Vocabulary.** 38.4M token occurrences over 888K distinct terms; 54.5% of terms occur
+  exactly once.
+- **Zipf's law.** The rank/frequency slope is −1.10 (Zipf's law predicts about −1).
+- **Document length.** p50 / p90 / p99 = 77 / 356 / 1,549 tokens. This long tail is why BM25's
+  length normalisation matters.
+- **Link graph.** 3.94M distinct links, 66.7% of which resolve to an article.
+- **Most linked-to and highest PageRank:** United States, France, Germany, the United Kingdom.
 
 ## Known limits
 

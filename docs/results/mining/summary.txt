@@ -1,0 +1,10 @@
+articles:                286,846
+token occurrences:       38,419,723 (stop words removed, unstemmed)
+vocabulary:              887,954 distinct terms; 484,067 occur once (54.5%)
+Zipf slope (ranks 10-10k): -1.099 (Zipf's law predicts about -1)
+doc length p50/p90/p99:  77 / 356 / 1549 tokens
+link graph:              3,943,708 distinct links, 2,629,598 resolve to articles (66.7%)
+top terms by df:         references (193,111), from (108,111), other (106,629), s (93,895), websites (78,776), he (75,776), also (72,735), born (63,787), has (61,676), first (55,413)
+most linked-to:          United States (23,883), France (21,224), Departments of France (14,215), Communes of France (13,584), Americans (10,213), Germany (9,153), Association football (8,447), Japan (7,272)
+top PageRank:            United States, France, Germany, City, United Kingdom, Europe, England, Departments of France
+spark:                   4.0.1, master local[*], 49 s
