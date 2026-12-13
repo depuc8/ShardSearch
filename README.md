@@ -117,7 +117,7 @@ java -jar broker/target/shardsearch-broker.jar --local data/index
 ### On AWS (EC2, S3, CloudWatch)
 
 ```bash
-scripts/aws/cluster.sh index enwiki-latest-pages-articles.xml.bz2 8   # index, upload to S3
+scripts/aws/cluster.sh index-remote 8     # index enwiki on an EC2 box, upload to S3
 SHARDS=8 REPLICAS=2 scripts/aws/cluster.sh up                        # EC2 shards + broker
 scripts/aws/cluster.sh status
 scripts/aws/cluster.sh down                                          # terminate; keeps the bucket

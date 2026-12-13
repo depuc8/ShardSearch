@@ -51,6 +51,8 @@ import java.util.stream.Stream;
  *   failure     --index idx-2 --queries q.tsv [--seconds 20] [--clients 8] [--hedge-ms 0]
  *   lucene      --dump D --lucene-index L --index idx-1 --queries q.tsv
  *   idf         --index idx-4 --queries q.tsv
+ *   http-load   --url http://broker:8080 --queries q.tsv [--clients 1,8,32] [--seconds 60] [--warmup 15]
+ *               [--cache false] [--name label]      closed-loop load against a running cluster
  * </pre>
  */
 public final class BenchMain {
@@ -82,6 +84,7 @@ public final class BenchMain {
             case "failure" -> b.failure();
             case "lucene" -> b.lucene();
             case "idf" -> b.idf();
+            case "http-load" -> b.httpLoad();
             default -> throw new IllegalArgumentException("unknown command " + args[0]);
         }
         System.exit(0);
@@ -543,6 +546,31 @@ public final class BenchMain {
                 top1Changed, 100.0 * top1Changed / n, 100 * overlap / n);
         writeResult("idf", "shards,queries,set_differs,order_differs,top1_differs,mean_overlap\n"
                 + String.format("%d,%d,%d,%d,%d,%.4f%n", sets.size(), n, differentSet, differentOrder, top1Changed, overlap / n), sum);
+    }
+
+    // ------------------------------------------------------------------------------------ http load (cluster)
+
+    void httpLoad() throws Exception {
+        List<QueryLog.Entry> log = QueryLog.read(Path.of(req("queries")));
+        String url = req("url").replaceAll("/$", "");
+        double seconds = Double.parseDouble(opts.getOrDefault("seconds", "60"));
+        double warmup = Double.parseDouble(opts.getOrDefault("warmup", "15"));
+        boolean cache = Boolean.parseBoolean(opts.getOrDefault("cache", "false"));
+        String name = opts.getOrDefault("name", "http-load");
+        StringBuilder csv = new StringBuilder("clients," + Latency.csvHeader() + ",errors,partial\n");
+        StringBuilder sum = new StringBuilder("Closed-loop HTTP load against " + url + ", result cache "
+                + (cache ? "on" : "off") + ", " + log.size() + "-query log, end-to-end latency at the client\n");
+        for (String c : opts.getOrDefault("clients", "1,8,32").split(",")) {
+            int clients = Integer.parseInt(c.trim());
+            HttpLoad.Result r = HttpLoad.run(url, log, clients, seconds, warmup, cache);
+            csv.append(clients).append(',').append(r.total().csv()).append(',').append(r.errors()).append(',')
+                    .append(r.partial()).append('\n');
+            sum.append(String.format("clients=%3d  %s  errors=%d partial=%d%n", clients, r.total().summary(), r.errors(),
+                    r.partial()));
+            Files.writeString(out.resolve(name + "-c" + clients + "-series.csv"), r.series());
+            System.err.print(sum);
+        }
+        writeResult(name, csv.toString(), sum.toString());
     }
 
     // ------------------------------------------------------------------------------------ helpers
