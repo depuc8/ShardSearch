@@ -1,0 +1,5 @@
+setup: OpenJDK 64-Bit Server VM 21.0.13.1, 2 cpus, max heap 4096 MB, JVM 21.0.13.1+2-LTS, os Linux 6.18.65-133.195.amzn2023.x86_64
+Closed-loop HTTP load against http://172.31.20.12:8080, result cache off, 2000-query log, end-to-end latency at the client
+clients=  1  n=13573 p50=4.20ms p90=5.18ms p99=8.50ms max=28.42ms mean=4.41ms qps=226  errors=0 partial=0
+clients=  8  n=98483 p50=4.50ms p90=6.37ms p99=11.54ms max=42.50ms mean=4.87ms qps=1641  errors=0 partial=0
+clients= 32  n=143487 p50=12.55ms p90=18.19ms p99=28.13ms max=70.85ms mean=13.38ms qps=2391  errors=0 partial=0

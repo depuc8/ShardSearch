@@ -133,11 +133,13 @@ scripts/aws/cluster.sh down                                          # terminate
 - Starts the broker with `--cloudwatch-namespace ShardSearch`.
 - Waits for `/api/health`.
 
-> **Status:** the AWS script has not been run: this environment had no AWS account. The S3
-> code (`S3SegmentStore`) and the CloudWatch reporter compile against the AWS SDK v2, but they
-> have not been exercised against real AWS either. The milestone M5 "full English Wikipedia
-> from S3 with one command" therefore has no measured numbers yet. All numbers below come from
-> one laptop.
+`bench` runs the HTTP load test from a client instance inside the VPC, and `failure` does the
+same while terminating one shard replica's instance halfway; `results` downloads both.
+
+> **Status:** run on AWS (ap-south-2) with Simple English Wikipedia; results are under
+> [On AWS](#on-aws). The account was on the AWS Free plan: Free Tier instance types only and
+> 8 vCPUs in total, so the cluster had at most 3 shard instances plus the broker and client.
+> Full English Wikipedia (the M5 "done when") has not been run yet.
 
 ## Design choices and trade-offs
 
@@ -442,6 +444,37 @@ within the same query deadline. The health checker then routes around the dead r
 With 10 ms hedging: 0 failed out of 90,207 queries, and the worst window was 6.46 ms.
 
 ![Failure](docs/charts/failure.png)
+
+### On AWS
+
+The cluster script was run on EC2 in ap-south-2 (Hyderabad):
+
+| | |
+|---|---|
+| Corpus | simplewiki, 286,846 articles, loaded by every replica from S3 at boot |
+| Shard instances | `m7i-flex.large` (2 vCPU, 8 GB), 2 GB heap |
+| Broker | `c7i-flex.large` (2 vCPU, 4 GB) |
+| Load client | `m7i-flex.large` in the same VPC, closed-loop HTTP (`bench http-load`), 15 s warm-up, cache off |
+| Commit | `611bd72` |
+
+The cluster was healthy 31 s after the instances started, and CloudWatch received all nine
+broker metrics.
+
+**2 shards × 1 replica** (60 s per row; 0 errors and 0 partial results in every row):
+
+| Clients | p50 | p99 | Queries/s |
+|---|---|---|---|
+| 1 | 4.2 ms | 8.5 ms | 226 |
+| 8 | 4.5 ms | 11.5 ms | 1,641 |
+| 32 | 12.6 ms | 28.1 ms | 2,391 |
+
+**Failure drill, 1 shard × 2 replicas**: 16 clients for 120 s, with one replica's EC2 instance
+terminated at about t = 62 s. **0 errors and 0 partial results out of 234,129 queries.** p99
+per second averaged 18.4 ms before the kill and 27.9 ms after. The worst single query took
+67 ms. Throughput fell from about 2,600 to 1,350 queries/s, because one replica was now
+serving everything.
+
+Raw results are in `bench-results/aws/`.
 
 ### Baseline: single node vs Lucene 9.12
 

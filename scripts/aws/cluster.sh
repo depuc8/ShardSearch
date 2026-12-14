@@ -49,7 +49,7 @@ ami() {
 }
 
 ensure_bucket() {
-  if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+  if ! aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
     log "creating bucket s3://$BUCKET"
     if [[ "$AWS_REGION" == "us-east-1" ]]; then
       aws s3api create-bucket --bucket "$BUCKET" >/dev/null
